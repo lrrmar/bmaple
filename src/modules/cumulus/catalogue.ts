@@ -1,3 +1,15 @@
+export type PngEncodingVersion = 1 | 2;
+
+export type PngEncoding = {
+  channels: 'RGB';
+  scale_mm: 0.1;
+  offset_mm: 0;
+  units: 'mm';
+} & (
+  | { version: 1; blue: 0; nodata_code: 65535 }
+  | { version: 2; nodata_code: 16777215 }
+);
+
 export interface CatalogueProduct {
   forecast_model: string;
   subseasonal_model_head: string | null;
@@ -10,15 +22,7 @@ export interface CatalogueProduct {
   product: string;
   png_path_template: string;
   png_mode: 'data';
-  png_encoding: {
-    version: 1;
-    channels: 'RGB';
-    blue: 0;
-    scale_mm: 0.1;
-    offset_mm: 0;
-    nodata_code: 65535;
-    units: 'mm';
-  };
+  png_encoding: PngEncoding;
   data_crs: string;
   image_extent: {
     longitude_min: number;
@@ -58,12 +62,14 @@ const isProduct = (value: unknown): value is CatalogueProduct => {
   const extent = value.image_extent;
   return (
     value.png_mode === 'data' &&
-    value.png_encoding.version === 1 &&
+    ((value.png_encoding.version === 1 &&
+      value.png_encoding.blue === 0 &&
+      value.png_encoding.nodata_code === 65535) ||
+      (value.png_encoding.version === 2 &&
+        value.png_encoding.nodata_code === 16777215)) &&
     value.png_encoding.channels === 'RGB' &&
-    value.png_encoding.blue === 0 &&
     value.png_encoding.scale_mm === 0.1 &&
     value.png_encoding.offset_mm === 0 &&
-    value.png_encoding.nodata_code === 65535 &&
     value.png_encoding.units === 'mm' &&
     ['forecast_model', 'region', 'product', 'data_crs'].every(
       (key) => typeof value[key] === 'string' && value[key] !== '',

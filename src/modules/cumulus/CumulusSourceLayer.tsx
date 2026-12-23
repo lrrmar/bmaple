@@ -14,12 +14,14 @@ import openLayersMap from '../../mapping/OpenLayersMap';
 
 import { selectInterpolationEnabled } from './cumulusSlice';
 import { loadRainfallCanvas } from './rainfallPng';
+import type { PngEncodingVersion } from './catalogue';
 
 interface Props {
   id: string;
   sourceIdentifier: string;
   extent: Extent;
   dataCrs: string;
+  pngEncodingVersion: PngEncodingVersion;
 }
 
 const CumulusSourceLayer = ({
@@ -27,6 +29,7 @@ const CumulusSourceLayer = ({
   sourceIdentifier,
   extent,
   dataCrs,
+  pngEncodingVersion,
 }: Props) => {
   const dispatch = useDispatch();
   const interpolationEnabled = useSelector(selectInterpolationEnabled);
@@ -42,7 +45,11 @@ const CumulusSourceLayer = ({
     const source = new ImageSource({
       projection: 'EPSG:3857',
       loader: async () => {
-        const image = await loadRainfallCanvas(id, controller.signal);
+        const image = await loadRainfallCanvas(
+          id,
+          controller.signal,
+          pngEncodingVersion,
+        );
         return {
           image,
           extent: imageExtent,
@@ -74,6 +81,7 @@ const CumulusSourceLayer = ({
         ol_uid: getUid(layer),
         imageExtent: [lonMin, latMin, lonMax, latMax],
         dataCrs,
+        pngEncodingVersion,
       }),
     );
 
@@ -92,6 +100,7 @@ const CumulusSourceLayer = ({
     lonMax,
     latMax,
     dataCrs,
+    pngEncodingVersion,
     interpolationEnabled,
   ]);
 

@@ -42,7 +42,12 @@ const CumulusSource = ({ sourceIdentifier, cache }: Props) => {
   }, [dispatch, url, profileLayerId]);
 
   useEffect(() => {
-    if (!url || !product || cache[url]) return;
+    if (
+      !url ||
+      !product ||
+      cache[url]?.pngEncodingVersion === product.png_encoding.version
+    )
+      return;
     const extent = product.image_extent;
     dispatch(
       request({
@@ -55,6 +60,7 @@ const CumulusSource = ({ sourceIdentifier, cache }: Props) => {
           extent.latitude_max,
         ],
         dataCrs: product.data_crs,
+        pngEncodingVersion: product.png_encoding.version,
       }),
     );
   }, [dispatch, url, product, cache, sourceIdentifier]);
@@ -68,7 +74,8 @@ const CumulusSource = ({ sourceIdentifier, cache }: Props) => {
           !Array.isArray(extent) ||
           extent.length !== 4 ||
           !extent.every((value) => typeof value === 'number') ||
-          typeof cached.dataCrs !== 'string'
+          typeof cached.dataCrs !== 'string' ||
+          (cached.pngEncodingVersion !== 1 && cached.pngEncodingVersion !== 2)
         )
           return null;
         return (
@@ -78,6 +85,7 @@ const CumulusSource = ({ sourceIdentifier, cache }: Props) => {
             sourceIdentifier={sourceIdentifier}
             extent={extent.map(Number)}
             dataCrs={cached.dataCrs}
+            pngEncodingVersion={cached.pngEncodingVersion}
           />
         );
       })}

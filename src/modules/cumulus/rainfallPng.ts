@@ -1,14 +1,34 @@
 import { decode } from 'fast-png';
 
+import type { PngEncodingVersion } from './catalogue';
 import { RainfallColourBin, rainfallColourScale } from './rainfallColourScale';
 
-export const decodeRainfall = (red: number, green: number): number | null => {
-  const code = red * 256 + green;
-  return code === 65535 ? null : code * 0.1;
+export const decodeRainfall = (
+  red: number,
+  green: number,
+  blue: number,
+  version: PngEncodingVersion,
+): number | null => {
+  let code: number;
+  let nodata: number;
+  switch (version) {
+    case 1:
+      code = red * 256 + green;
+      nodata = 65535;
+      break;
+    case 2:
+      code = blue * 65536 + red * 256 + green;
+      nodata = 16777215;
+      break;
+    default:
+      throw new Error(`Unsupported data PNG encoding version: ${version}`);
+  }
+  return code === nodata ? null : code * 0.1;
 };
 
 export const colouriseRainfallPng = (
   bytes: ArrayBuffer,
+  version: PngEncodingVersion,
   scale: readonly RainfallColourBin[] = rainfallColourScale,
 ) => {
   const png = decode(bytes, { checkCrc: true });
@@ -34,10 +54,12 @@ export const colouriseRainfallPng = (
   const rgba = new Uint8ClampedArray(png.width * png.height * 4);
   for (let pixel = 0; pixel < png.width * png.height; pixel++) {
     const offset = pixel * 3;
-    if (png.data[offset + 2] !== 0) {
-      throw new Error('Rainfall PNG has a nonzero unused blue channel');
-    }
-    const rainfall = decodeRainfall(png.data[offset], png.data[offset + 1]);
+    const rainfall = decodeRainfall(
+      png.data[offset],
+      png.data[offset + 1],
+      png.data[offset + 2],
+      version,
+    );
     if (rainfall === null) continue;
     for (let bin = scale.length - 1; bin >= 0; bin--) {
       if (rainfall >= scale[bin].minimumMm) {
@@ -55,15 +77,17 @@ export const colouriseRainfallPng = (
 export const loadRainfallCanvas = async (
   url: string,
   signal: AbortSignal,
+  version: PngEncodingVersion,
 ): Promise<HTMLCanvasElement> => {
-  const response = await fetch(url, { signal });
+  const response = await fetch(url, { signal, cache: 'no-cache' });
   if (!response.ok) {
     throw new Error(`Rainfall PNG request failed (${response.status}): ${url}`);
   }
   // Decode the compressed bytes directly: browser colour management must not
-  // alter the packed high/low bytes before they become rainfall values.
+  // alter the packed channel bytes before they become rainfall values.
   const { width, height, rgba } = colouriseRainfallPng(
     await response.arrayBuffer(),
+    version,
   );
   const canvas = document.createElement('canvas');
   canvas.width = width;
